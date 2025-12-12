@@ -9,16 +9,29 @@ class PrefixIDField(models.CharField):
     default_error_messages = {
         "invalid_type": _("The value must be text."),
         "invalid_prefix": _("“%(value)s” requires the prefix “%(prefix)s”."),
+        "invalid_max_length": _("max_length of %(passed_length)s must be greater than or equal to %(calculated_length)s."),
     }
     description = _("Collision-resistant universal identifier")
 
-    def __init__(self, *args, prefix: str = None, **kwargs):
+    def __init__(self, *args, prefix: str = None, max_length=None, **kwargs):
         self.prefix = prefix or None
         prefix_length = len(self.prefix or "")
 
         # 'max_length' is the sum of prefix length + 1 char for the
         # underscore separator + 22 (the max_length of a base62 encoded UUID).
-        kwargs["max_length"] = (prefix_length + 1 if prefix_length else 0) + 22
+        calculated_length = (prefix_length + 1 if prefix_length else 0) + 22
+
+        if max_length and calculated_length > max_length:
+            raise exceptions.ValidationError(
+                self.default_error_messages["invalid_max_length"],
+                code="invalid_max_length",
+                params={"calculated_length": calculated_length, "passed_length": max_length},
+            )
+        elif max_length:
+            kwargs["max_length"] = max_length
+        else:
+            kwargs["max_length"] = calculated_length
+
         kwargs.setdefault("editable", False)
         kwargs.setdefault("unique", True)
 
