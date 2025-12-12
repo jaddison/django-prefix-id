@@ -31,6 +31,37 @@ def test_field__valid_prefix__calls_super_init_with_correct_params(
 
 
 @pytest.mark.parametrize(
+    "prefix,expected_prefix,max_length_passed,expected_max_length",
+    [
+        ("my_prefix", "my_prefix", 145, 145),
+        ("my_prefix", "my_prefix", 33, 33),
+    ],
+)
+@patch("prefix_id.field.models.CharField.__init__")
+def test_field__valid_prefix_with_good_max_length__calls_super_init_with_correct_params(
+    mock_charfield_init, prefix, expected_prefix, max_length_passed, expected_max_length
+):
+    field = PrefixIDField(prefix=prefix, max_length=max_length_passed)
+
+    mock_charfield_init.assert_called_once()
+    assert mock_charfield_init.call_args.kwargs["max_length"] == expected_max_length
+    assert mock_charfield_init.call_args.kwargs["editable"] is False
+    assert mock_charfield_init.call_args.kwargs["unique"] is True
+    assert field.prefix == expected_prefix
+
+
+@patch("prefix_id.field.models.CharField.__init__")
+def test_field__valid_prefix_with_bad_low_max_length__calls_super_init_and_raises(
+    mock_charfield_init
+):
+    with pytest.raises(ValidationError) as exc_info:
+        PrefixIDField(prefix="four", max_length=10)
+
+    mock_charfield_init.assert_not_called()
+    assert "max_length of 10 must be greater than or equal to 27." in str(exc_info.value)
+
+
+@pytest.mark.parametrize(
     "prefix,expected_prefix,length",
     [
         ("my_prefix", "my_prefix_", 32),
